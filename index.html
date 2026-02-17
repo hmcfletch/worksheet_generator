@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Math Worksheet Generator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="controls-panel" id="controlsPanel">
+    <header class="panel-header">
+      <h1>Math Worksheet Generator</h1>
+    </header>
+    <form id="worksheetForm" class="worksheet-form">
+      <div class="form-row-numbers">
+        <div class="form-group">
+          <label for="numbers">Numbers <span class="info-icon" data-tooltip="Ranges (1-4) and/or single numbers (7,8)" aria-label="Help">&#9432;</span></label>
+          <input type="text" id="numbers" name="numbers" placeholder="e.g. 1-4,7,8" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label for="focus">Focus numbers <span class="info-icon" data-tooltip="Each equation will include at least one of these (same format as Numbers)" aria-label="Help">&#9432;</span></label>
+          <input type="text" id="focus" name="focus" placeholder="e.g. 2,3 or leave empty" autocomplete="off">
+        </div>
+      </div>
+      <div class="form-group form-group-operators">
+        <span class="label">Operators</span>
+        <div class="checkbox-group">
+          <label class="checkbox-label"><input type="checkbox" name="op" value="+"> Addition</label>
+          <label class="checkbox-label"><input type="checkbox" name="op" value="-"> Subtraction</label>
+          <label class="checkbox-label"><input type="checkbox" name="op" value="*"> Multiplication</label>
+          <label class="checkbox-label"><input type="checkbox" name="op" value="/"> Division</label>
+        </div>
+      </div>
+      <details class="more-settings" id="moreSettings">
+        <summary>More settings</summary>
+        <div class="more-settings-content">
+          <section class="settings-section">
+            <h3 class="settings-section-title">Answers</h3>
+            <div class="form-group conditional" id="negGroup">
+              <label class="checkbox-label">
+                <input type="checkbox" id="allowNeg" name="allowNeg">
+                Allow negative numbers <span class="info-icon" data-tooltip="Only applies when subtraction is selected" aria-label="Help">&#9432;</span>
+              </label>
+            </div>
+            <div class="form-group conditional" id="decGroup">
+              <label class="checkbox-label">
+                <input type="checkbox" id="allowDec" name="allowDec">
+                Allow fractions <span class="info-icon" data-tooltip="Only applies when division is selected" aria-label="Help">&#9432;</span>
+              </label>
+            </div>
+          </section>
+          <section class="settings-section">
+            <h3 class="settings-section-title">Display</h3>
+            <div class="form-group">
+              <label for="fontSize">Font size</label>
+              <select id="fontSize" name="fontSize">
+                <option value="small">Small</option>
+                <option value="medium" selected>Medium</option>
+                <option value="large">Large</option>
+              </select>
+            </div>
+            <div class="form-group count-group">
+              <div class="count-group-row">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="fillPage" name="fillPage" checked>
+                  Fill page
+                </label>
+                <label for="count" class="count-label">Number of Equations</label>
+                <input type="number" id="count" name="count" min="1" placeholder="Number of equations">
+                <span class="info-icon count-help" data-tooltip="Uncheck Fill page to set a specific number of equations" aria-label="Help">&#9432;</span>
+              </div>
+            </div>
+          </section>
+          <section class="settings-section">
+            <h3 class="settings-section-title">Other</h3>
+            <div class="form-group">
+              <label for="variant">Variant <span class="info-icon" data-tooltip="Same variant + same options = same worksheet. Change to get a different set." aria-label="Help">&#9432;</span></label>
+              <input type="text" id="variant" name="variant" placeholder="e.g. abc123 or leave empty for random" autocomplete="off">
+            </div>
+          </section>
+        </div>
+      </details>
+      <div class="form-actions">
+        <button type="button" id="newWorksheetBtn">New worksheet</button>
+        <button type="button" id="printBtn">Print</button>
+      </div>
+    </form>
+    <div class="validation-message" id="validationMessage" aria-live="polite"></div>
+  </div>
+
+  <div class="preview-wrapper">
+    <div class="worksheet-print-area" id="worksheetPrintArea">
+      <div class="worksheet-paper font-size-medium" id="worksheetPaper">
+        <h2 class="worksheet-title">Math Worksheet</h2>
+        <div class="equations-container" id="equationsContainer">
+          <!-- Equations rendered by JS -->
+        </div>
+        <footer class="worksheet-footer" id="worksheetFooter">
+          <!-- Footer summary rendered by JS -->
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <div id="tooltipPopup" class="tooltip-popup" role="tooltip" aria-hidden="true"></div>
+  <script src="app.js"></script>
+</body>
+</html>
