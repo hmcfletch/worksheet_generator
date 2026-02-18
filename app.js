@@ -4,6 +4,7 @@
   var DEFAULT_NUMBERS = '1-9';
   var DEFAULT_FOCUS = '';
   var DEFAULT_OPS = ['+', '-', '*', '/'];
+  var DEFAULT_OPERANDS = 2;
   var DEFAULT_NEG = false;
   var DEFAULT_DEC = false;
   var DEFAULT_FONT_SIZE = 'medium';
@@ -80,48 +81,85 @@
   }
 
   /**
-   * Build equation key for dedupe/sort: "a op b" with a <= b for + and *.
+   * Build equation key for dedupe/sort. For + and *, operands are sorted for canonical key.
+   * Each equation has { operands: number[], op, key }.
    */
-  function equationKey(eq) {
-    var a = eq.a, b = eq.b, op = eq.op;
-    if ((op === '+' || op === '*') && a > b) {
-      a = eq.b;
-      b = eq.a;
+  function equationKey(operands, op) {
+    var parts = Array.isArray(operands) ? operands.slice() : [];
+    if (op === '+' || op === '*') {
+      parts.sort(function (a, b) { return a - b; });
     }
-    return a + ' ' + op + ' ' + b;
+    return parts.join(' ' + op + ' ');
   }
 
   /**
-   * Build list of candidate equations from numbers, operators, and options.
-   * Each item: { a, b, op, key }.
+   * Generate all N-tuples from pool (with replacement).
    */
-  function buildCandidates(numbers, operators, allowNeg, allowDec) {
+  function nTuples(pool, n) {
+    if (n <= 0) return [[]];
+    var rest = nTuples(pool, n - 1);
+    var out = [];
+    for (var i = 0; i < pool.length; i++) {
+      for (var j = 0; j < rest.length; j++) {
+        out.push([pool[i]].concat(rest[j]));
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Left-to-right subtraction result: (a - b) - c - ...
+   */
+  function subResult(operands) {
+    var r = operands[0];
+    for (var i = 1; i < operands.length; i++) {
+      r = r - operands[i];
+    }
+    return r;
+  }
+
+  /**
+   * Left-to-right division: ((a/b)/c)/... Returns null if any divisor is 0 or (when !allowDec) non-integer step.
+   */
+  function divResult(operands, allowDec) {
+    var r = operands[0];
+    for (var i = 1; i < operands.length; i++) {
+      if (operands[i] === 0) return null;
+      r = r / operands[i];
+      if (!allowDec && r !== Math.floor(r)) return null;
+    }
+    return r;
+  }
+
+  /**
+   * Build list of candidate equations from numbers, operators, operand count, and options.
+   * Each item: { operands: number[], op, key }.
+   */
+  function buildCandidates(numbers, operators, numOperands, allowNeg, allowDec) {
     var list = [];
-    var i, j, a, b, key;
+    var tuples = nTuples(numbers, numOperands);
+    var i, t, op, key;
 
-    for (i = 0; i < numbers.length; i++) {
-      for (j = 0; j < numbers.length; j++) {
-        a = numbers[i];
-        b = numbers[j];
+    for (i = 0; i < tuples.length; i++) {
+      t = tuples[i];
 
-        if (operators.indexOf('+') !== -1) {
-          key = equationKey({ a: a, b: b, op: '+' });
-          list.push({ a: a, b: b, op: '+', key: key });
-        }
-        if (operators.indexOf('-') !== -1) {
-          if (!allowNeg && a < b) continue;
-          key = equationKey({ a: a, b: b, op: '-' });
-          list.push({ a: a, b: b, op: '-', key: key });
-        }
-        if (operators.indexOf('*') !== -1) {
-          key = equationKey({ a: a, b: b, op: '*' });
-          list.push({ a: a, b: b, op: '*', key: key });
-        }
-        if (operators.indexOf('/') !== -1 && b !== 0) {
-          if (!allowDec && a % b !== 0) continue;
-          key = equationKey({ a: a, b: b, op: '/' });
-          list.push({ a: a, b: b, op: '/', key: key });
-        }
+      if (operators.indexOf('+') !== -1) {
+        key = equationKey(t, '+');
+        list.push({ operands: t, op: '+', key: key });
+      }
+      if (operators.indexOf('-') !== -1) {
+        if (!allowNeg && subResult(t) < 0) continue;
+        key = equationKey(t, '-');
+        list.push({ operands: t, op: '-', key: key });
+      }
+      if (operators.indexOf('*') !== -1) {
+        key = equationKey(t, '*');
+        list.push({ operands: t, op: '*', key: key });
+      }
+      if (operators.indexOf('/') !== -1) {
+        if (divResult(t, allowDec) === null) continue;
+        key = equationKey(t, '/');
+        list.push({ operands: t, op: '/', key: key });
       }
     }
 
@@ -141,19 +179,15 @@
   }
 
   /**
-   * When focus is specified: keep only equations where one operand is in focusSet
-   * and the other is in numbersSet (order either way). So e.g. 10+3 and 4+10 are ok;
-   * 10+10 and 3+4 are not.
+   * When focus is specified: keep only equations where at least one operand is in focusSet.
    * If focusSet is empty, keep all.
    */
-  function applyFocus(candidates, focusSet, numbersSet) {
+  function applyFocus(candidates, focusSet) {
     if (!focusSet || focusSet.length === 0) return candidates;
     return candidates.filter(function (eq) {
-      var aInFocus = focusSet.indexOf(eq.a) !== -1;
-      var bInFocus = focusSet.indexOf(eq.b) !== -1;
-      var aInNumbers = numbersSet.indexOf(eq.a) !== -1;
-      var bInNumbers = numbersSet.indexOf(eq.b) !== -1;
-      return (aInFocus && bInNumbers) || (aInNumbers && bInFocus);
+      var ops = eq.operands;
+      if (!Array.isArray(ops)) return false;
+      return ops.some(function (n) { return focusSet.indexOf(n) !== -1; });
     });
   }
 
@@ -183,6 +217,7 @@
     var numbers = options.numbers;
     var focus = options.focus || [];
     var operators = options.operators;
+    var numOperands = Math.max(2, Math.min(4, (options.numOperands != null && options.numOperands !== '') ? (options.numOperands | 0) : DEFAULT_OPERANDS));
     var allowNeg = options.allowNegative;
     var allowDec = options.allowDecimal;
     var count = Math.max(1, options.count | 0);
@@ -191,8 +226,8 @@
     if (!numbers.length || !operators.length) return [];
 
     var pool = effectiveNumberSet(numbers, focus);
-    var candidates = buildCandidates(pool, operators, allowNeg, allowDec);
-    candidates = applyFocus(candidates, focus, numbers);
+    var candidates = buildCandidates(pool, operators, numOperands, allowNeg, allowDec);
+    candidates = applyFocus(candidates, focus);
     candidates = dedupeAndSort(candidates);
 
     if (candidates.length === 0) return [];
@@ -227,6 +262,7 @@
     var numbers = params.get('numbers');
     var focus = params.get('focus');
     var ops = params.get('ops');
+    var operandsParam = params.get('operands');
     var neg = params.get('neg');
     var dec = params.get('dec');
     var n = params.get('n');
@@ -245,6 +281,12 @@
 
     var fontSize = size === 'small' || size === 'medium' || size === 'large' ? size : DEFAULT_FONT_SIZE;
 
+    var operands = DEFAULT_OPERANDS;
+    if (operandsParam != null && operandsParam !== '') {
+      var opParsed = parseInt(operandsParam, 10);
+      if (!isNaN(opParsed) && opParsed >= 2 && opParsed <= 4) operands = opParsed;
+    }
+
     var count = null;
     if (n != null && n !== '') {
       var parsed = parseInt(n, 10);
@@ -255,6 +297,7 @@
       numbers: numbers != null && numbers !== '' ? numbers : DEFAULT_NUMBERS,
       focus: focus != null ? focus : DEFAULT_FOCUS,
       operators: operators,
+      operands: operands,
       allowNegative: neg === '1',
       allowDecimal: dec === '1',
       count: count,
@@ -273,6 +316,7 @@
     if (state.operators.length !== DEFAULT_OPS.length || state.operators.join(',') !== DEFAULT_OPS.join(',')) {
       p.set('ops', state.operators.join(','));
     }
+    if (state.operands !== DEFAULT_OPERANDS) p.set('operands', String(state.operands));
     if (state.allowNegative) p.set('neg', '1');
     if (state.allowDecimal) p.set('dec', '1');
     if (state.count != null) p.set('n', String(state.count));
@@ -303,6 +347,7 @@
   var form = document.getElementById('worksheetForm');
   var numbersInput = document.getElementById('numbers');
   var focusInput = document.getElementById('focus');
+  var operandsInput = document.getElementById('operands');
   var allowNegCheck = document.getElementById('allowNeg');
   var allowDecCheck = document.getElementById('allowDec');
   var variantInput = document.getElementById('variant');
@@ -338,10 +383,13 @@
         if (!isNaN(parsed) && parsed > 0) count = parsed;
       }
     }
+    var operandsVal = parseInt(operandsInput.value, 10);
+    var operands = (!isNaN(operandsVal) && operandsVal >= 2 && operandsVal <= 4) ? operandsVal : DEFAULT_OPERANDS;
     return {
       numbers: numbersInput.value.trim() || DEFAULT_NUMBERS,
       focus: focusInput.value.trim(),
       operators: getOperatorsFromForm(),
+      operands: operands,
       allowNegative: allowNegCheck.checked,
       allowDecimal: allowDecCheck.checked,
       count: count,
@@ -357,6 +405,7 @@
     form.querySelectorAll('input[name="op"]').forEach(function (el) {
       el.checked = state.operators.indexOf(el.value) !== -1;
     });
+    operandsInput.value = (state.operands != null && state.operands >= 2 && state.operands <= 4) ? String(state.operands) : String(DEFAULT_OPERANDS);
     allowNegCheck.checked = state.allowNegative;
     allowDecCheck.checked = state.allowDecimal;
     variantInput.value = state.variant || '';
@@ -397,6 +446,7 @@
     var opSym = state.operators.map(function (o) { return OP_SYMBOLS[o]; }).join(' ');
     var parts = [
       'Numbers: ' + numbers,
+      'Operands: ' + (state.operands != null ? state.operands : DEFAULT_OPERANDS),
       'Focus: ' + focus,
       'Operators: ' + opSym,
       state.operators.indexOf('-') !== -1 ? (state.allowNegative ? 'Negatives allowed' : 'No negatives') : null,
@@ -407,28 +457,25 @@
   }
 
   /**
-   * For commutative ops (+ *), randomly swap operand order so focus numbers
-   * appear in either position. Uses variant + index for deterministic result.
+   * For commutative ops (+ *), shuffle operand order for display (deterministic from variant + index).
    */
   function renderEquation(eq, index, variant) {
     var sym = OP_SYMBOLS[eq.op];
-    var left = eq.a;
-    var right = eq.b;
+    var operandsArr = Array.isArray(eq.operands) ? eq.operands : (eq.a != null && eq.b != null ? [eq.a, eq.b] : []);
+    var operands = operandsArr.slice();
     if (eq.op === '+' || eq.op === '*') {
-      var swapSeed = hashString((variant || '') + eq.key + String(index));
-      if ((swapSeed % 2) === 1) {
-        left = eq.b;
-        right = eq.a;
-      }
+      var seed = hashString((variant || '') + eq.key + String(index));
+      operands = seededShuffle(operands, mulberry32(seed));
     }
     var row = document.createElement('div');
     row.className = 'equation-row';
-    row.innerHTML =
-      '<span class="num">' + left + '</span>' +
-      '<span class="op">' + sym + '</span>' +
-      '<span class="num">' + right + '</span>' +
-      '<span class="eq">=</span>' +
-      '<span class="blank"></span>';
+    var html = '';
+    for (var i = 0; i < operands.length; i++) {
+      if (i > 0) html += '<span class="op">' + sym + '</span>';
+      html += '<span class="num">' + operands[i] + '</span>';
+    }
+    html += '<span class="eq">=</span><span class="blank"></span>';
+    row.innerHTML = html;
     return row;
   }
 
@@ -469,6 +516,7 @@
       numbers: numbers,
       focus: focus,
       operators: state.operators,
+      numOperands: state.operands,
       allowNegative: state.allowNegative,
       allowDecimal: state.allowDecimal,
       count: effectiveCount,

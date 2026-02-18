@@ -74,6 +74,10 @@
           <section class="settings-section">
             <h3 class="settings-section-title">Other</h3>
             <div class="form-group">
+              <label for="operands">Operands per equation <span class="info-icon" data-tooltip="Number of numbers in each equation (e.g. 2 → a + b, 3 → a + b + c)" aria-label="Help">&#9432;</span></label>
+              <input type="number" id="operands" name="operands" min="2" max="4" value="2">
+            </div>
+            <div class="form-group">
               <label for="variant">Variant <span class="info-icon" data-tooltip="Same variant + same options = same worksheet. Change to get a different set." aria-label="Help">&#9432;</span></label>
               <input type="text" id="variant" name="variant" placeholder="e.g. abc123 or leave empty for random" autocomplete="off">
             </div>
