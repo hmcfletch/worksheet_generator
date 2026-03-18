@@ -8,6 +8,7 @@
   var DEFAULT_NEG = false;
   var DEFAULT_DEC = false;
   var DEFAULT_FONT_SIZE = 'medium';
+  var DEFAULT_LAYOUT = 'horizontal';
   var OP_SYMBOLS = { '+': '+', '-': '−', '*': '×', '/': '÷' };
 
   /**
@@ -280,6 +281,8 @@
     if (operators.length === 0) operators = DEFAULT_OPS.slice();
 
     var fontSize = size === 'small' || size === 'medium' || size === 'large' ? size : DEFAULT_FONT_SIZE;
+    var layout = params.get('layout');
+    if (layout !== 'horizontal' && layout !== 'vertical') layout = DEFAULT_LAYOUT;
 
     var operands = DEFAULT_OPERANDS;
     if (operandsParam != null && operandsParam !== '') {
@@ -302,7 +305,8 @@
       allowDecimal: dec === '1',
       count: count,
       variant: v != null && v !== '' ? v : '',
-      fontSize: fontSize
+      fontSize: fontSize,
+      layout: layout
     };
   }
 
@@ -321,6 +325,7 @@
     if (state.allowDecimal) p.set('dec', '1');
     if (state.count != null) p.set('n', String(state.count));
     if (state.fontSize !== DEFAULT_FONT_SIZE) p.set('size', state.fontSize);
+    if (state.layout !== DEFAULT_LAYOUT) p.set('layout', state.layout);
     if (state.variant) p.set('v', state.variant);
     return p.toString();
   }
@@ -357,6 +362,8 @@
   var countGroup = document.querySelector('.count-group');
   var negGroup = document.getElementById('negGroup');
   var decGroup = document.getElementById('decGroup');
+  var operandsGroup = document.getElementById('operandsGroup');
+  var operandsNote = document.getElementById('operandsNote');
   var validationEl = document.getElementById('validationMessage');
   var worksheetPaper = document.getElementById('worksheetPaper');
   var equationsContainer = document.getElementById('equationsContainer');
@@ -372,6 +379,11 @@
     return ops;
   }
 
+  function getLayoutFromForm() {
+    var radio = form.querySelector('input[name="layout"]:checked');
+    return (radio && (radio.value === 'horizontal' || radio.value === 'vertical')) ? radio.value : DEFAULT_LAYOUT;
+  }
+
   function getStateFromForm() {
     var variantVal = variantInput.value.trim();
     var fillPage = fillPageCheck.checked;
@@ -383,19 +395,23 @@
         if (!isNaN(parsed) && parsed > 0) count = parsed;
       }
     }
+    var operators = getOperatorsFromForm();
     var operandsVal = parseInt(operandsInput.value, 10);
     var operands = (!isNaN(operandsVal) && operandsVal >= 2 && operandsVal <= 4) ? operandsVal : DEFAULT_OPERANDS;
+    var additionOnly = operators.length === 1 && operators[0] === '+';
+    if (!additionOnly) operands = 2;
     return {
       numbers: numbersInput.value.trim() || DEFAULT_NUMBERS,
       focus: focusInput.value.trim(),
-      operators: getOperatorsFromForm(),
+      operators: operators,
       operands: operands,
       allowNegative: allowNegCheck.checked,
       allowDecimal: allowDecCheck.checked,
       count: count,
       fillPage: fillPage,
       variant: variantVal,
-      fontSize: fontSizeSelect.value
+      fontSize: fontSizeSelect.value,
+      layout: getLayoutFromForm()
     };
   }
 
@@ -405,11 +421,18 @@
     form.querySelectorAll('input[name="op"]').forEach(function (el) {
       el.checked = state.operators.indexOf(el.value) !== -1;
     });
-    operandsInput.value = (state.operands != null && state.operands >= 2 && state.operands <= 4) ? String(state.operands) : String(DEFAULT_OPERANDS);
+    var additionOnly = state.operators && state.operators.length === 1 && state.operators[0] === '+';
+    var operands = (state.operands != null && state.operands >= 2 && state.operands <= 4) ? state.operands : DEFAULT_OPERANDS;
+    if (!additionOnly) operands = 2;
+    operandsInput.value = String(operands);
     allowNegCheck.checked = state.allowNegative;
     allowDecCheck.checked = state.allowDecimal;
     variantInput.value = state.variant || '';
     fontSizeSelect.value = state.fontSize || DEFAULT_FONT_SIZE;
+    var layout = state.layout === 'vertical' ? 'vertical' : 'horizontal';
+    form.querySelectorAll('input[name="layout"]').forEach(function (el) {
+      el.checked = el.value === layout;
+    });
     fillPageCheck.checked = state.count == null;
     if (fillPageCheck.checked) {
       countInput.value = String(getFillPageCount(state.fontSize));
@@ -417,6 +440,7 @@
       countInput.value = state.count != null ? String(state.count) : '';
     }
     updateCountGroupDisplay();
+    updateOperandsVisibility();
   }
 
   function updateCountGroupDisplay() {
@@ -433,6 +457,18 @@
     var ops = getOperatorsFromForm();
     negGroup.classList.toggle('visible', ops.indexOf('-') !== -1);
     decGroup.classList.toggle('visible', ops.indexOf('/') !== -1);
+    updateOperandsVisibility();
+  }
+
+  function updateOperandsVisibility() {
+    var ops = getOperatorsFromForm();
+    var additionOnly = ops.length === 1 && ops[0] === '+';
+    operandsGroup.classList.toggle('operands-restricted', !additionOnly);
+    operandsInput.disabled = !additionOnly;
+    operandsInput.max = additionOnly ? '4' : '2';
+    if (!additionOnly) {
+      operandsInput.value = '2';
+    }
   }
 
   function setValidation(message, isError) {
@@ -479,12 +515,48 @@
     return row;
   }
 
+  /**
+   * Vertical layout: stacked, right-aligned for column alignment (carrying/borrowing).
+   * One equation block with operator on the left of subsequent rows, then answer blank.
+   */
+  function renderEquationVertical(eq, index, variant) {
+    var sym = OP_SYMBOLS[eq.op];
+    var operandsArr = Array.isArray(eq.operands) ? eq.operands : (eq.a != null && eq.b != null ? [eq.a, eq.b] : []);
+    var operands = operandsArr.slice();
+    if (eq.op === '+' || eq.op === '*') {
+      var seed = hashString((variant || '') + eq.key + String(index));
+      operands = seededShuffle(operands, mulberry32(seed));
+    }
+    var maxLen = 1;
+    for (var i = 0; i < operands.length; i++) {
+      var len = String(operands[i]).length;
+      if (len > maxLen) maxLen = len;
+    }
+    var block = document.createElement('div');
+    block.className = 'equation-block equation-block-vertical';
+    block.setAttribute('data-digit-width', String(maxLen));
+    var html = '';
+    for (var i = 0; i < operands.length; i++) {
+      var numStr = String(operands[i]);
+      if (i === 0) {
+        html += '<div class="equation-line equation-line-num"><span class="num">' + numStr + '</span></div>';
+      } else {
+        html += '<div class="equation-line equation-line-op"><span class="op-left">' + sym + '</span><span class="num">' + numStr + '</span></div>';
+      }
+    }
+    html += '<div class="equation-line equation-answer"><span class="blank"></span></div>';
+    block.innerHTML = html;
+    block.style.minWidth = (maxLen + 2) + 'ch';
+    return block;
+  }
+
   function render() {
     var state = getStateFromForm();
     var numbers = parseRangeString(state.numbers);
     var focus = parseRangeString(state.focus);
 
-    worksheetPaper.className = 'worksheet-paper font-size-' + (state.fontSize || DEFAULT_FONT_SIZE);
+    worksheetPaper.className = 'worksheet-paper font-size-' + (state.fontSize || DEFAULT_FONT_SIZE) +
+      (state.layout === 'vertical' ? ' layout-vertical' : '');
     updateConditionalVisibility();
     updateCountGroupDisplay();
 
@@ -532,8 +604,11 @@
 
     setValidation('');
     equationsContainer.innerHTML = '';
+    var isVertical = state.layout === 'vertical';
     equations.forEach(function (eq, index) {
-      equationsContainer.appendChild(renderEquation(eq, index, state.variant));
+      equationsContainer.appendChild(isVertical
+        ? renderEquationVertical(eq, index, state.variant)
+        : renderEquation(eq, index, state.variant));
     });
 
     var variantLabel = state.variant || 'default';

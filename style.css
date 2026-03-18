@@ -111,6 +111,32 @@ body {
   margin: 0;
 }
 
+.radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+}
+
+.radio-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: normal;
+  cursor: pointer;
+}
+
+.radio-label input {
+  margin: 0;
+}
+
+.label-hint {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: normal;
+  margin-top: 0.2rem;
+}
+
 .form-group.conditional .checkbox-label {
   color: var(--text);
 }
@@ -295,6 +321,21 @@ body {
   max-width: none;
 }
 
+.form-group-operands .operands-note {
+  display: none;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-top: 0.25rem;
+}
+
+.form-group-operands.operands-restricted .operands-note {
+  display: block;
+}
+
+.form-group-operands.operands-restricted #operands {
+  opacity: 0.8;
+}
+
 /* Preview area – looks like the printed page */
 .preview-wrapper {
   padding: 1.5rem;
@@ -326,6 +367,10 @@ body {
   grid-template-columns: repeat(2, 1fr);
   gap: 0.75rem 2rem;
   margin-bottom: 1.5rem;
+}
+
+.layout-vertical .equations-container {
+  grid-template-columns: repeat(4, 1fr);
 }
 
 .equation-row {
@@ -372,6 +417,50 @@ body {
   border-bottom: 1px solid var(--text);
   margin: 0 0.1em;
 }
+
+/* Vertical layout: stacked, right-aligned for carrying/borrowing */
+.layout-vertical .equation-block {
+  display: inline-block;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.layout-vertical .equation-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.35em;
+  min-height: 1.35em;
+}
+
+.layout-vertical .equation-line-num .num {
+  min-width: 1ch;
+}
+
+.layout-vertical .equation-line-op .op-left {
+  flex-shrink: 0;
+}
+
+.layout-vertical .equation-line-op .num {
+  min-width: 1ch;
+  text-align: right;
+}
+
+.layout-vertical .equation-answer .blank {
+  display: inline-block;
+  min-width: 2em;
+  border-bottom: 1px solid var(--text);
+}
+
+.layout-vertical .equation-block .num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Vertical font sizes (match horizontal equation-row) */
+.worksheet-paper.font-size-small.layout-vertical .equation-block { font-size: 1rem; }
+.worksheet-paper.font-size-medium.layout-vertical .equation-block { font-size: 1.2rem; }
+.worksheet-paper.font-size-large.layout-vertical .equation-block { font-size: 1.6rem; }
+.worksheet-paper.font-size-large.layout-vertical .equation-answer .blank { min-width: 4em; border-bottom-width: 2px; }
 
 .worksheet-footer {
   margin-top: auto;
@@ -420,7 +509,8 @@ body {
     page-break-inside: auto;
   }
 
-  .equation-row {
+  .equation-row,
+  .equation-block {
     page-break-inside: avoid;
   }
 

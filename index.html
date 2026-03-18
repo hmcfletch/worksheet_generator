@@ -59,6 +59,14 @@
                 <option value="large">Large</option>
               </select>
             </div>
+            <div class="form-group">
+              <span class="label">Layout</span>
+              <div class="radio-group">
+                <label class="radio-label"><input type="radio" name="layout" value="horizontal" checked> Horizontal</label>
+                <label class="radio-label"><input type="radio" name="layout" value="vertical"> Vertical</label>
+              </div>
+              <span class="label-hint">Vertical aligns columns for carrying and borrowing.</span>
+            </div>
             <div class="form-group count-group">
               <div class="count-group-row">
                 <label class="checkbox-label">
@@ -73,9 +81,10 @@
           </section>
           <section class="settings-section">
             <h3 class="settings-section-title">Other</h3>
-            <div class="form-group">
-              <label for="operands">Operands per equation <span class="info-icon" data-tooltip="Number of numbers in each equation (e.g. 2 → a + b, 3 → a + b + c)" aria-label="Help">&#9432;</span></label>
+            <div class="form-group form-group-operands" id="operandsGroup">
+              <label for="operands">Operands per equation <span class="info-icon" data-tooltip="Number of numbers in each equation. 3 or 4 only for addition." aria-label="Help">&#9432;</span></label>
               <input type="number" id="operands" name="operands" min="2" max="4" value="2">
+              <span class="operands-note" id="operandsNote" aria-live="polite">Only 2 for subtraction, multiplication, or division.</span>
             </div>
             <div class="form-group">
               <label for="variant">Variant <span class="info-icon" data-tooltip="Same variant + same options = same worksheet. Change to get a different set." aria-label="Help">&#9432;</span></label>
